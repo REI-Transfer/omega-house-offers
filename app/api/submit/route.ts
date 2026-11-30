@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import config from "@/lib/config"
 import { calculateLeadScore, leadQuality } from "@/lib/lead-score"
 import { lookupProperty, simulatedLookup, withPriority, applyConditionRule, legacyAnswers, recordUsable, parseUsAddress, SCENARIOS, type LookupInput, type LookupResult } from "@/lib/dealmachine"
-import { sellerAnswerRule, ownershipMortgageRule } from "@/lib/form-rules"
+import { sellerAnswerRule, ownershipMortgageRule, askMortgageUnder5 } from "@/lib/form-rules"
 
 const FORM_SLUG =
   (config.companyName || "landing").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-survey"
@@ -146,6 +146,13 @@ export async function POST(request: Request) {
         const mortgageAnswered = typeof data.mortgageStatus === "string" && data.mortgageStatus.trim() !== ""
         if (!mortgageAnswered && dm.owed != null && ownershipMortgageRule(own, "") === "ask") {
           payload.mortgageStatus = dm.owed > 0 ? "has-mortgage" : "no-mortgage"
+        }
+        // Omega (Mike Malek 2026-11-29): under 5 years owned with a mortgage screens out with a
+        // record too. Free & clear and inherited pass; an unknown loan balance passes.
+        const mortgage = typeof payload.mortgageStatus === "string" ? payload.mortgageStatus : ""
+        if (askMortgageUnder5() && dm.verdict !== "dq" && data.reason !== "inherited"
+          && ownershipMortgageRule(own, mortgage) === "dq") {
+          dm = { ...dm, verdict: "dq", dq_reason: null }
         }
       }
       delete payload.dm_scenario
