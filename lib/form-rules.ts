@@ -22,7 +22,8 @@
 //                                        "condition:excellent" from the screen-outs).
 //   NEXT_PUBLIC_ASK_MORTGAGE_UNDER_5     Omega (same envs as its current form): "true" = years owned in
 //   NEXT_PUBLIC_DISQUALIFIED_OWNERSHIP_LENGTHS  (default 1-3-years,3-5-years) asks "Is there a mortgage?";
-//                                        only has-mortgage screens out (no usable record only).
+//                                        only has-mortgage screens out (with a record too, at the
+//                                        final submit: app/api/submit/route.ts).
 //   NEXT_PUBLIC_EXTRA_QUESTIONS=timeline Omega: asks its timeline question (timeline:flexible can be
 //                                        listed in NEXT_PUBLIC_LOW_INTENT_ANSWERS).
 //   MIN_EQUITY_PCT (server only)         lib/dealmachine.ts.
