@@ -12,14 +12,12 @@
 //   Stage 2 (progress bar): record found = only what the record could not answer
 //   [+ land question for a mobile home] → why selling → priority; no record = every
 //   old question → why selling → priority. The last answer posts lead_stage 'complete'.
-// ONE-STEP (William 2026-11-19: contact first, one post at the end)
-//   address → listed? → condition → contact details → record check (/api/lookup, sends nothing;
-//   the last name lets the record answer the owner question) → the questions the
-//   record could not answer → why selling → [extra questions] → one post. No priority
-//   question. A record screen-out (listed, property type, equity, Excellent) shows
-//   right after the check and nothing is sent, as today's one-step screen-outs.
-//   A seller who leaves after giving contact details is still sent, once, with the
-//   answers given so far (pagehide, keepalive post).
+// ONE-STEP (Omega, William 2026-12-22: contact details LAST, one post at the end)
+//   address → listed? → condition → record check (/api/lookup, sends nothing) → the
+//   questions the record could not answer → [timeline] → why selling → [extra
+//   questions] → contact details → one post. No priority question. A record screen-out
+//   (listed, property type, equity, Excellent) shows right after the check and nothing
+//   is sent. A seller who leaves before the contact screen is submitted is not sent.
 //
 // Screen-outs and low intent answers follow THIS client's rules (lib/form-rules.ts):
 // property types, listed, owner, years owned (no record only), Excellent, extras.
@@ -35,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { AddressAutocomplete, type AddressDetails } from "@/components/survey/address-autocomplete"
 import { isAddressInServiceArea } from "@/lib/service-area"
 import { optionsFor, ruleFor, listedAnswerId, excellentRule, excellentStrict, sellerAnswerRule, mobileHomesAllowed, extraQuestions, ownershipMortgageRule, type AnswerField } from "@/lib/form-rules"
+import { consentParts, SUBMIT_LABEL } from "@/lib/consent"
 import type { SurveyCardProps } from "@/components/v2/survey-card"
 import { PrototypePanel, DEMO_SCENARIOS, type DemoInfo } from "@/components/v2/prototype-panel"
 import {
@@ -179,13 +178,12 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
   const [dmAsk, setDmAsk] = useState<string[]>([])
   const [dmMobile, setDmMobile] = useState(false)
   const [reasonDraft, setReasonDraft] = useState("")
-  const [tcpaConsent, setTcpaConsent] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [isDisqualified, setIsDisqualified] = useState(false)
   const [disqualifyReason, setDisqualifyReason] = useState("")
   const [addressVerified, setAddressVerified] = useState(!!initialAddress)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // Which record check is on screen: after contact details, or the final one.
+  // Which record check is on screen: the first one, or the final one.
   const [checkingMode, setCheckingMode] = useState<"early" | "final" | null>(null)
   const [checkDone, setCheckDone] = useState(false)
   const [checkTick, setCheckTick] = useState(0)
@@ -199,11 +197,11 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
   const trackingRef = useRef(captureTrackingData())
   const stage1EventIdRef = useRef<string>("")
   const completeSentRef = useRef(false)
-  // One-step: contact details are in and the lead has not been sent yet.
-  const leadPendingRef = useRef(false)
   // Set as soon as a hard-DQ answer is clicked, so a quick second click can't
   // advance (or submit) during the 300ms before the block screen appears.
   const dqPendingRef = useRef(false)
+  // One-step: the record check runs once, even on a quick double tap on a condition.
+  const lookupStartedRef = useRef(false)
   // This client's Excellent rule: "dq" (screened out unless the record shows a lien or
   // motivation), "low_intent" or "pass".
   const excellent = excellentRule()
@@ -251,7 +249,6 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
 
   const disqualify = (reason: string) => {
     dqPendingRef.current = true
-    leadPendingRef.current = false
     setTimeout(() => { setDisqualifyReason(reason); setIsDisqualified(true) }, 300)
   }
 
@@ -310,13 +307,16 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     if (value === "excellent" && excellentStrict()) { disqualify("excellentCondition"); return }
     setTimeout(() => {
       if (dqPendingRef.current) return
-      setStage1Step(STAGE1_STEPS)
+      if (oneStep) void runOneStepLookup(value)
+      else setStage1Step(STAGE1_STEPS)
     }, 300)
   }
 
-  // One-step: check the record right after the contact details, before any question.
-  // Sends nothing anywhere; the last name lets the record answer the owner question.
+  // One-step: check the record right after the condition, before any other question.
+  // Sends nothing anywhere.
   const runOneStepLookup = async (condition: string) => {
+    if (lookupStartedRef.current) return
+    lookupStartedRef.current = true
     setIsSubmitting(true)
     startCheck("early")
     const checkStart = Date.now()
@@ -326,7 +326,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
       const post = fetch('/api/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address: surveyData.address, city: surveyData.city, state: surveyData.state, zip: surveyData.zip, lastName: surveyData.lastName.trim(), condition, ...scenarioField }),
+        body: JSON.stringify({ address: surveyData.address, city: surveyData.city, state: surveyData.state, zip: surveyData.zip, condition, ...scenarioField }),
       })
         .then((r) => r.json() as Promise<LookupAnswer>)
         .catch(() => null)
@@ -343,7 +343,6 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     // An errored check ({success:false}, no verdict) is no answer too.
     const excellentNoAnswer = condition === "excellent" && excellent === "dq" && !res?.verdict
     if (res?.verdict === "dq" || excellentNoAnswer) {
-      leadPendingRef.current = false
       setCheckingMode(null)
       setIsSubmitting(false)
       setDisqualifyReason(res?.dq_reason || "excellentCondition")
@@ -380,7 +379,6 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     if (!emailCheck.valid) errors.email = emailCheck.msg
     const phoneCheck = validatePhone(surveyData.phone)
     if (!phoneCheck.valid) errors.phone = phoneCheck.msg
-    if (!tcpaConsent) errors.tcpaConsent = "Please check the box to continue."
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors)
@@ -390,15 +388,11 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     return true
   }
 
-  // One-step: contact details come right after the condition, then the record check.
-  // From here on the lead is sent even if the seller leaves (see the pagehide effect).
+  // One-step: contact details are the last screen; this sends the lead (the anti-bot
+  // guards run in submitComplete).
   const handleOneStepContactSubmit = () => {
     if (!contactValid()) return
-    // Anti-bot: too-fast submit or honeypot tripped → fake success, nothing sent
-    if (Date.now() - formStartTime.current < 3000) { setIsSubmitted(true); return }
-    if (honeypot) { setIsSubmitted(true); return }
-    leadPendingRef.current = true
-    void runOneStepLookup(surveyData.condition)
+    void submitComplete(surveyData)
   }
 
   const handleContactSubmit = async () => {
@@ -436,7 +430,8 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
         condition: surveyData.condition,
         isLegalOwner: "",
         listedOnMarket: surveyData.listedOnMarket,
-        tcpa_consent: tcpaConsent,
+        // Agreed by submitting: the line under the button links to the Terms (contact consent, section 2).
+        tcpa_consent: true,
         source: `${leadSource} (Stage 1)`,
         submittedAt: new Date().toISOString(),
         meta_event_id: earlyEventId,
@@ -503,12 +498,12 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     // Land question only for clients that buy mobile homes; for the rest a mobile home
     // is screened out (on record: at the final check; answered: right away).
     const mobile = mobileHomesAllowed() && (dmMobile || d.propertyType === "mobile-home")
-    // One-step: contact details are in Stage 1 and there is no priority question.
+    // One-step: contact details come last and there is no priority question.
     // Optional asking price, for clients whose current form asks it (NEXT_PUBLIC_EXTRA_QUESTIONS).
     const extra: Stage2Field[] = extraQuestions().includes("askingPrice") ? ["askingPrice"] : []
     // Omega: its timeline question (NEXT_PUBLIC_EXTRA_QUESTIONS=timeline), before why selling.
     const before: Stage2Field[] = extraQuestions().includes("timeline") ? ["timeline"] : []
-    const tail: Stage2Field[] = oneStep ? [...before, "reason", ...extra] : [...before, "reason", "priority", ...extra]
+    const tail: Stage2Field[] = oneStep ? [...before, "reason", ...extra, "contact"] : [...before, "reason", "priority", ...extra]
     // Omega: an under-5 years-owned answer is followed by the mortgage question, as today.
     const mortgage: Stage2Field[] = ownershipMortgageRule(d.ownershipLength, "") === "ask" ? ["mortgageStatus"] : []
     if (!dmMatched) {
@@ -547,8 +542,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
 
   // Final submit: the server checks the record again (same house: no new credit)
   // and returns the verdict; scoring/payload/redirect are otherwise unchanged.
-  // leaving = one-step seller leaving the page: post with keepalive and stop (no screens).
-  const submitComplete = async (finalData: SurveyData, leaving = false) => {
+  const submitComplete = async (finalData: SurveyData) => {
     if (completeSentRef.current || dqPendingRef.current) return
 
     // Anti-bot (same guards the one-step form runs on its final submit)
@@ -557,11 +551,8 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     if (honeypot) { setIsSubmitted(true); return }
 
     completeSentRef.current = true
-    leadPendingRef.current = false
-    if (!leaving) {
-      setIsSubmitting(true)
-      startCheck("final")
-    }
+    setIsSubmitting(true)
+    startCheck("final")
     const checkStart = Date.now()
 
     let verdict: Verdict = "fallback"
@@ -596,7 +587,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
         record_check: true,
         // One-step posts once, like today's one-step form (no lead_stage).
         ...(oneStep
-          ? { record_mode: 'one-step', tcpa_consent: tcpaConsent }
+          ? { record_mode: 'one-step', tcpa_consent: true }
           : { lead_stage: 'complete', stage1_event_id: stage1EventIdRef.current }),
         ...scenarioField,
       }
@@ -604,16 +595,13 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
       const post = fetch('/api/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(leaving ? { ...payload, left_form_early: true } : payload),
-        keepalive: leaving,
+        body: JSON.stringify(payload),
       })
         .then(async (res) => {
           const json = await res.json().catch(() => ({}))
           return { ok: res.ok, json: json as { success?: boolean; verdict?: Verdict; dq_reason?: string | null; lead_score?: number; demo?: DemoInfo | null } }
         })
         .catch(() => null)
-      // Leaving the page: the post is on its way (keepalive); nothing else can run.
-      if (leaving) return
       const res = await Promise.race([post, new Promise<null>((resolve) => setTimeout(() => resolve(null), CHECK_MAX_MS))])
       submitOk = !!res && res.ok && res.json.success === true
       if (res?.json.verdict) verdict = res.json.verdict
@@ -661,22 +649,6 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     await fillBar()
     goToThankYou(finalData)
   }
-
-  // One-step: a seller who leaves after the contact details is still sent, once, with the
-  // answers given so far. No pixel event (the page is gone); the server still checks the
-  // record and never forwards a record screen-out.
-  const leaveRef = useRef({ surveyData, reasonDraft, submitComplete })
-  leaveRef.current = { surveyData, reasonDraft, submitComplete }
-  useEffect(() => {
-    if (!oneStep) return
-    const onLeave = () => {
-      if (!leadPendingRef.current || completeSentRef.current || dqPendingRef.current) return
-      const { surveyData: d, reasonDraft: draft, submitComplete: send } = leaveRef.current
-      void send({ ...d, reasonDetails: d.reasonDetails ?? draft.trim() }, true)
-    }
-    window.addEventListener('pagehide', onLeave)
-    return () => window.removeEventListener('pagehide', onLeave)
-  }, [oneStep])
 
   const DQ_LABEL: Partial<Record<Stage2Field, string>> = {
     isLegalOwner: "notOwner", listedOnMarket: "listed", propertyType: "propertyType",
@@ -868,7 +840,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     return <SubmittedScreen surveyData={surveyData} />
   }
 
-  // Record check screens (after contact details, and the final one).
+  // Record check screens (after the condition or contact details, and the final one).
   if (checkingMode) {
     return checkingMode === "early"
       ? <CheckingScreen cardId={cardId} title="Looking up your property" lines={EARLY_LINES} tick={checkTick} done={checkDone} expectedMs={4500} />
@@ -889,11 +861,11 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
     </label>
   )
 
-  // Contact details: Stage 1 step 3 (both versions).
+  // Contact details: last screen (one-step) or Stage 1 step 4 (two-step).
   const contactStep = (
             <div className="flex flex-col gap-4">
               <div>
-                <h2 className="text-xl md:text-2xl font-semibold text-[#0F1D2F]">How can we reach you?</h2>
+                <h2 className="text-xl md:text-2xl font-semibold text-[#0F1D2F]">{oneStep ? "Almost done. How can we reach you?" : "How can we reach you?"}</h2>
                 <p className="mt-1 text-base text-[#5A6B7D]">We&apos;ll use this to send you your cash offer within 24 hours.</p>
               </div>
               <div className="flex flex-col gap-3">
@@ -943,25 +915,6 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                   {validationErrors.phone && <p className="mt-1 text-xs text-red-500">{validationErrors.phone}</p>}
                 </div>
 
-                {/* TCPA consent */}
-                <label className={`flex items-start gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
-                  validationErrors.tcpaConsent ? "border-red-500" : "border-[#E2E8F0] hover:border-[#1B2A4A]/40"
-                }`}>
-                  <input
-                    type="checkbox"
-                    checked={tcpaConsent}
-                    onChange={(e) => {
-                      setTcpaConsent(e.target.checked)
-                      if (e.target.checked) setValidationErrors({ ...validationErrors, tcpaConsent: "" })
-                    }}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 accent-[#1B2A4A]"
-                  />
-                  <span className="text-xs text-[#5A6B7D] leading-snug">
-                    By checking this box, I consent to receive calls and text messages (including autodialed) from {brand.companyName || "the company operating this website"} at the phone number provided. Consent is not a condition of any service. Standard message and data rates may apply. Reply STOP to opt out.
-                  </span>
-                </label>
-                {validationErrors.tcpaConsent && <p className="-mt-2 text-xs text-red-500">{validationErrors.tcpaConsent}</p>}
-
                 {/* Honeypot field */}
                 <input
                   type="text"
@@ -974,6 +927,16 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                 />
               </div>
             </div>
+  )
+  // Submitting the form is the agreement (William 2026-12-22, no checkbox); the line sits right under the
+  // button. The consent to calls, texts and emails is section 2 of the Terms (/terms#contact-consent).
+  // Links open in a new tab so the seller keeps their answers.
+  const agreementLine = (
+    <p className="text-center text-balance text-xs text-[#5A6B7D] leading-snug">
+      {consentParts(brand.companyName).map((p, i) => p.href
+        ? <a key={i} href={p.href} target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">{p.text}</a>
+        : <span key={i}>{p.text}</span>)}
+    </p>
   )
   const contactSubmitButton = (onClick: () => void) => (
                 <Button
@@ -993,7 +956,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                     </span>
                   ) : (
                     <>
-                      Get My Cash Offer
+                      {SUBMIT_LABEL}
                       <ArrowRight className="ml-2 h-5 w-5" />
                     </>
                   )}
@@ -1088,7 +1051,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
             </div>
           )}
 
-          {/* Step 3: Contact Information */}
+          {/* Step 4: Contact Information (two-step only; one-step asks it last) */}
           {stage1Step === STAGE1_STEPS && contactStep}
 
           {/* Navigation: the address screen has its own big button; option
@@ -1096,9 +1059,10 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
           {stage1Step !== 1 && (
             <div className="flex items-center justify-between">
               {backButton(handleStage1Back, isSubmitting)}
-              {stage1Step === STAGE1_STEPS && contactSubmitButton(oneStep ? handleOneStepContactSubmit : handleContactSubmit)}
+              {stage1Step === STAGE1_STEPS && contactSubmitButton(handleContactSubmit)}
             </div>
           )}
+          {stage1Step === STAGE1_STEPS && agreementLine}
         </div>
       </div>
     )
@@ -1246,6 +1210,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
           {backButton(handleStage2Back, stage2Step === 1 || isSubmitting)}
           {currentField === "contact" && contactSubmitButton(handleOneStepContactSubmit)}
         </div>
+        {currentField === "contact" && agreementLine}
       </div>
     </div>
   )
