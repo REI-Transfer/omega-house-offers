@@ -429,7 +429,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
         condition: surveyData.condition,
         isLegalOwner: "",
         listedOnMarket: surveyData.listedOnMarket,
-        // Agreed by submitting: the notice sits right above the button (contactStep).
+        // Agreed by submitting: the line above the button links to the Terms (contact consent, section 2).
         tcpa_consent: true,
         source: `${leadSource} (Stage 1)`,
         submittedAt: new Date().toISOString(),
@@ -924,9 +924,14 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                   tabIndex={-1}
                   autoComplete="off"
                 />
-                {/* Contact notice: submitting the form is the agreement (William 2026-12-22, no checkbox) */}
+                {/* Submitting the form is the agreement (William 2026-12-22, no checkbox). The consent to calls,
+                    texts and emails is section 2 of the Terms (/terms#contact-consent). Links open in a new tab
+                    so the seller keeps their answers. */}
                 <p className="text-xs text-[#5A6B7D] leading-snug">
-                  By submitting, you agree to calls, texts and emails from {brand.companyName || "us"}, including automated ones. Not a condition of service. Msg &amp; data rates may apply. Reply STOP to opt out.
+                  By submitting, you agree to the{" "}
+                  <a href="/terms" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Terms &amp; Conditions</a> and{" "}
+                  <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Privacy Policy</a>
+                  {brand.companyName ? ` of ${brand.companyName}` : ""}.
                 </p>
               </div>
             </div>
