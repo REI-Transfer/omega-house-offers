@@ -931,7 +931,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
   // button. The consent to calls, texts and emails is section 2 of the Terms (/terms#contact-consent).
   // Links open in a new tab so the seller keeps their answers.
   const agreementLine = (
-    <p className="text-xs text-[#5A6B7D] leading-snug">
+    <p className="text-center text-balance text-xs text-[#5A6B7D] leading-snug">
       By submitting, you agree to the{" "}
       <a href="/terms" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Terms &amp; Conditions</a> and{" "}
       <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Privacy Policy</a>
