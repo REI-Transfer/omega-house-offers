@@ -429,7 +429,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
         condition: surveyData.condition,
         isLegalOwner: "",
         listedOnMarket: surveyData.listedOnMarket,
-        // Agreed by submitting: the line above the button links to the Terms (contact consent, section 2).
+        // Agreed by submitting: the line under the button links to the Terms (contact consent, section 2).
         tcpa_consent: true,
         source: `${leadSource} (Stage 1)`,
         submittedAt: new Date().toISOString(),
@@ -924,17 +924,19 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                   tabIndex={-1}
                   autoComplete="off"
                 />
-                {/* Submitting the form is the agreement (William 2026-12-22, no checkbox). The consent to calls,
-                    texts and emails is section 2 of the Terms (/terms#contact-consent). Links open in a new tab
-                    so the seller keeps their answers. */}
-                <p className="text-xs text-[#5A6B7D] leading-snug">
-                  By submitting, you agree to the{" "}
-                  <a href="/terms" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Terms &amp; Conditions</a> and{" "}
-                  <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Privacy Policy</a>
-                  {brand.companyName ? ` of ${brand.companyName}` : ""}.
-                </p>
               </div>
             </div>
+  )
+  // Submitting the form is the agreement (William 2026-12-22, no checkbox); the line sits right under the
+  // button. The consent to calls, texts and emails is section 2 of the Terms (/terms#contact-consent).
+  // Links open in a new tab so the seller keeps their answers.
+  const agreementLine = (
+    <p className="text-xs text-[#5A6B7D] leading-snug">
+      By submitting, you agree to the{" "}
+      <a href="/terms" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Terms &amp; Conditions</a> and{" "}
+      <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Privacy Policy</a>
+      {brand.companyName ? ` of ${brand.companyName}` : ""}.
+    </p>
   )
   const contactSubmitButton = (onClick: () => void) => (
                 <Button
@@ -1060,6 +1062,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
               {stage1Step === STAGE1_STEPS && contactSubmitButton(handleContactSubmit)}
             </div>
           )}
+          {stage1Step === STAGE1_STEPS && agreementLine}
         </div>
       </div>
     )
@@ -1207,6 +1210,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
           {backButton(handleStage2Back, stage2Step === 1 || isSubmitting)}
           {currentField === "contact" && contactSubmitButton(handleOneStepContactSubmit)}
         </div>
+        {currentField === "contact" && agreementLine}
       </div>
     </div>
   )
