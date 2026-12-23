@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import config from "@/lib/config"
 import { calculateLeadScore, leadQuality } from "@/lib/lead-score"
 import { lookupProperty, simulatedLookup, withPriority, applyConditionRule, legacyAnswers, recordUsable, parseUsAddress, SCENARIOS, type LookupInput, type LookupResult } from "@/lib/dealmachine"
+import { consentStamp } from "@/lib/consent"
 import { sellerAnswerRule, ownershipMortgageRule, askMortgageUnder5 } from "@/lib/form-rules"
 
 const FORM_SLUG =
@@ -98,6 +99,10 @@ export async function POST(request: Request) {
 
     // Add server IP to payload
     const payload: Record<string, unknown> = { ...data, server_ip: ip }
+    if (!payload.ip && ip !== "unknown") payload.ip = ip
+    // Proof of the agreement, stamped here and never taken from the browser.
+    delete payload.consent
+    if (data.tcpa_consent === true) payload.consent = consentStamp(request, ip, config.companyName)
 
     // Property-record form (components/v2/record-survey-card.tsx, one-step on this site) only:
     // record_check marks its single post at the end (its first check ran on /api/lookup; same

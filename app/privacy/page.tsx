@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import Link from "next/link"
 import config from "@/lib/config"
 import { buildBrand } from "@/lib/brand"
+import { LEGAL_VERSION_LABEL } from "@/lib/consent"
 import { LegalSection, LegalList } from "@/components/legal-section"
 import { FooterLinks } from "@/components/polar/footer-links"
 
@@ -34,7 +35,7 @@ export default function PrivacyPage() {
 
       <div className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="text-3xl font-bold text-[#0F1D2F] mb-2">{brand.companyName} Privacy Policy</h1>
-        <p className="text-sm text-[#5A6B7D] mb-10">Last updated: December 2026</p>
+        <p className="text-sm text-[#5A6B7D] mb-10">Last updated: {LEGAL_VERSION_LABEL}</p>
 
         <LegalSection title="1. About This Policy">
           <p>

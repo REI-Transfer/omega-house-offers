@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { AddressAutocomplete, type AddressDetails } from "@/components/survey/address-autocomplete"
 import { isAddressInServiceArea } from "@/lib/service-area"
 import { optionsFor, ruleFor, listedAnswerId, excellentRule, excellentStrict, sellerAnswerRule, mobileHomesAllowed, extraQuestions, ownershipMortgageRule, type AnswerField } from "@/lib/form-rules"
+import { consentParts, SUBMIT_LABEL } from "@/lib/consent"
 import type { SurveyCardProps } from "@/components/v2/survey-card"
 import { PrototypePanel, DEMO_SCENARIOS, type DemoInfo } from "@/components/v2/prototype-panel"
 import {
@@ -932,10 +933,9 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
   // Links open in a new tab so the seller keeps their answers.
   const agreementLine = (
     <p className="text-center text-balance text-xs text-[#5A6B7D] leading-snug">
-      By submitting, you agree to the{" "}
-      <a href="/terms" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Terms &amp; Conditions</a> and{" "}
-      <a href="/privacy" target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">Privacy Policy</a>
-      {brand.companyName ? ` of ${brand.companyName}` : ""}.
+      {consentParts(brand.companyName).map((p, i) => p.href
+        ? <a key={i} href={p.href} target="_blank" rel="noopener" className="font-medium text-[#1B2A4A] underline">{p.text}</a>
+        : <span key={i}>{p.text}</span>)}
     </p>
   )
   const contactSubmitButton = (onClick: () => void) => (
@@ -956,7 +956,7 @@ export function RecordSurveyCard({ initialAddress, brand, mode = "two-step" }: S
                     </span>
                   ) : (
                     <>
-                      Get My Cash Offer
+                      {SUBMIT_LABEL}
                       <ArrowRight className="ml-2 h-5 w-5" />
                     </>
                   )}
