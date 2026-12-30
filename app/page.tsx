@@ -7,9 +7,14 @@ import { SalesLetterSection } from "@/components/v2/sales-letter-section";
 import { FaqSection } from "@/components/v2/faq-section";
 import { FooterSection } from "@/components/v2/footer-section";
 import { buildBrand } from "@/lib/brand";
+import { withTopicHeadline } from "@/lib/topic-headline";
 
-export default function HomePage() {
-  const brand = buildBrand();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const brand = await withTopicHeadline(buildBrand(), searchParams);
   return (
     <main className="v2-light min-h-screen" style={{ ["--brand-accent" as any]: brand.accentColor }}>
       <Header brand={brand} />
