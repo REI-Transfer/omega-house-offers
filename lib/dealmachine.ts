@@ -315,7 +315,9 @@ export interface LegacyAnswers { propertyType: string; listedOnMarket: string; o
 // city / state / ZIP are read from it (DealMachine refuses a lookup without a ZIP).
 export function parseUsAddress(full: string): { street: string; city: string; state: string; zip: string } {
   const parts = (full || "").split(",").map((s) => s.trim()).filter(Boolean)
-  if (parts.length && /^(usa|us|united states)$/i.test(parts[parts.length - 1])) parts.pop()
+  // The country, in any language ("USA", "EE. UU."), is whatever follows the "FL 33606" part.
+  if (parts.length > 3 && /^[A-Za-z]{2}\s*\d{5}(-\d{4})?$/.test(parts[parts.length - 2])) parts.pop()
+  else if (parts.length && /^(usa|us|united states)$/i.test(parts[parts.length - 1])) parts.pop()
   const out = { street: parts[0] || "", city: "", state: "", zip: "" }
   const m = (parts[parts.length - 1] || "").match(/^([A-Za-z]{2})\s*(\d{5})?(?:-\d{4})?$/)
   if (m && parts.length >= 3) {
