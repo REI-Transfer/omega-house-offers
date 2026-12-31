@@ -66,9 +66,10 @@ export function AddressAutocomplete({
       return
     }
 
-    // Load Google Places script
+    // Load Google Places script. language=en: without it Google answers in the browser's language
+    // ("..., TX 77002, EE. UU."), and the lead went out with no city, state, ZIP or property check.
     const script = document.createElement("script")
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY}&libraries=places`
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY}&libraries=places&language=en`
     script.async = true
     script.defer = true
     script.onload = () => {
