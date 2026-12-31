@@ -19,18 +19,18 @@ import type { Brand } from "@/lib/brand"
 const TOPICS = {
   inherited: {
     headline: "Inherited a House in {city}? Sell It As Is and Leave the Stuff Behind.",
-    subheadline: "No cleaning it out. No repairs. No flying back. See what it's worth in 30 seconds.",
+    subheadline: "No cleaning it out. No repairs. No flying back. Get a fair cash offer in 24 hours.",
     // Heirs often live far from the house, so their own location says nothing about it.
     useVisitorCity: false,
   },
   payments: {
     headline: "Can't Afford Your {city} House Anymore? Sell It Before You Lose It.",
-    subheadline: "Nothing to pay up front. What you owe comes out of the sale. See what you'd walk away with.",
+    subheadline: "Nothing to pay up front. What you owe comes out of the sale. Get a fair cash offer in 24 hours.",
     useVisitorCity: true,
   },
   repairs: {
     headline: "Can't Afford to Fix Up Your {city} House? Sell It As Is.",
-    subheadline: "No repairs, no cleaning, no fees. See what it's worth the way it sits today.",
+    subheadline: "No repairs, no cleaning, no fees. Get a fair cash offer in 24 hours, just the way it sits today.",
     useVisitorCity: true,
   },
 } as const
